@@ -19,7 +19,7 @@ from psxdata_mcp import __version__
 from psxdata_mcp import loaders as default_loaders
 from psxdata_mcp.loaders import Loaders
 from psxdata_mcp.prompts import register_prompts
-from psxdata_mcp.store import QueryError, Store
+from psxdata_mcp.store import MAX_TEMP_SIZE, MEMORY_LIMIT, QueryError, Store
 
 MAX_SYMBOLS = 50
 
@@ -79,8 +79,19 @@ def _fmt_failures(failures: dict[str, str]) -> str:
     return ", ".join(f"{sym} ({why})" for sym, why in failures.items())
 
 
-def build_server(store: Store | None = None, loaders: Loaders = default_loaders) -> MCPServer:
-    db = store or Store()
+def build_server(
+    store: Store | None = None,
+    loaders: Loaders = default_loaders,
+    *,
+    memory_limit: str | None = None,
+    max_temp_size: str | None = None,
+) -> MCPServer:
+    if store is None:
+        store = Store(
+            memory_limit=memory_limit or MEMORY_LIMIT,
+            max_temp_size=max_temp_size or MAX_TEMP_SIZE,
+        )
+    db = store
     server = MCPServer("psxdata", instructions=INSTRUCTIONS, version=__version__)
 
     async def _write(fn: Callable[..., None], *args: Any) -> None:

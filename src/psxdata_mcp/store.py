@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -13,16 +14,26 @@ import pandas as pd
 MAX_ROWS = 200
 MAX_CELL = 100
 QUERY_TIMEOUT_S = 30.0
+MEMORY_LIMIT = "1GB"
+MAX_TEMP_SIZE = "1GB"
+
+_SIZE = re.compile(r"\d+(\.\d+)?\s?(KB|MB|GB|TB|KiB|MiB|GiB|TiB)", re.IGNORECASE)
+
+
+def _size(value: str, name: str) -> str:
+    if not _SIZE.fullmatch(value.strip()):
+        raise ValueError(f"{name} must look like '512MB' or '1GB', got {value!r}")
+    return value.strip()
+
 
 # lock_configuration must come last so queries can't undo the rest.
+# memory_limit and max_temp_directory_size are applied separately (configurable).
 _SANDBOX = (
     "SET autoload_known_extensions = false",
     "SET autoinstall_known_extensions = false",
     "SET allow_community_extensions = false",
     "SET enable_external_access = false",
-    "SET memory_limit = '1GB'",
     "SET threads = 2",
-    "SET lock_configuration = true",
 )
 
 
@@ -59,10 +70,20 @@ def _markdown(columns: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
 
 
 class Store:
-    def __init__(self, timeout_s: float = QUERY_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        timeout_s: float = QUERY_TIMEOUT_S,
+        memory_limit: str = MEMORY_LIMIT,
+        max_temp_size: str = MAX_TEMP_SIZE,
+    ) -> None:
+        memory_limit = _size(memory_limit, "memory_limit")
+        max_temp_size = _size(max_temp_size, "max_temp_size")
         self._con = duckdb.connect(":memory:")
         for statement in _SANDBOX:
             self._con.execute(statement)
+        self._con.execute(f"SET memory_limit = '{memory_limit}'")
+        self._con.execute(f"SET max_temp_directory_size = '{max_temp_size}'")
+        self._con.execute("SET lock_configuration = true")
         self._lock = threading.Lock()
         self._loaded: dict[str, datetime] = {}
         self._timeout_s = timeout_s
