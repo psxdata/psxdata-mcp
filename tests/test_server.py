@@ -323,3 +323,10 @@ async def test_build_server_positional_store_still_works(fake_psx: dict[str, lis
         err, text = await call(c, "load_prices", symbols=["OGDC"])
     assert not err
     assert text.startswith("prices: loaded 1 symbol(s)")
+
+
+async def test_build_server_passes_limits_to_store() -> None:
+    server = build_server(memory_limit="256MB", max_temp_size="128MB")
+    async with Client(server) as c:
+        r = await c.call_tool("query", {"sql": "SELECT current_setting('max_temp_directory_size')"})
+    assert "122.0 MiB" in r.content[0].text  # type: ignore[union-attr]

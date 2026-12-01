@@ -171,3 +171,30 @@ def test_loaded_at_and_scope_count() -> None:
     s.query("DROP TABLE prices")
     assert s.loaded_at("prices") is None
     assert s.scope_count("prices", "symbol", "A") == 0
+
+
+def test_default_limits() -> None:
+    s = Store()
+    assert "953.6 MiB" in s.query("SELECT current_setting('memory_limit')")
+    assert "953.6 MiB" in s.query("SELECT current_setting('max_temp_directory_size')")
+
+
+def test_configurable_limits() -> None:
+    s = Store(memory_limit="256MB", max_temp_size="128MB")
+    assert "244.1 MiB" in s.query("SELECT current_setting('memory_limit')")
+    assert "122.0 MiB" in s.query("SELECT current_setting('max_temp_directory_size')")
+
+
+@pytest.mark.parametrize("name", ["max_temp_directory_size", "memory_limit"])
+def test_limits_are_locked(name: str) -> None:
+    s = Store(memory_limit="256MB", max_temp_size="128MB")
+    with pytest.raises(QueryError):
+        s.query(f"SET {name} = '100GB'")
+
+
+@pytest.mark.parametrize("bad", ["", "lots", "1GB'; SELECT 1; --", "-1GB"])
+def test_invalid_limit_rejected(bad: str) -> None:
+    with pytest.raises(ValueError):
+        Store(memory_limit=bad)
+    with pytest.raises(ValueError):
+        Store(max_temp_size=bad)
