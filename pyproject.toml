@@ -45,8 +45,3 @@ markers = [
     "bundle: needs a packed .mcpb (opt-in: -m bundle)",
 ]
 addopts = "-m 'not live and not container and not bundle'"
-
-# Temporary: psxdata 1.5.0 is not on PyPI yet (publish blocked on PyPI account
-# access). Remove this table and re-lock once it is published.
-[tool.uv.sources]
-psxdata = { url = "https://github.com/psxdata/psxdata/archive/refs/tags/v1.5.0.zip" }
